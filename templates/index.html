@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+
+{% block title %}Главная - Инвентаризация стоматологии{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1 class="page-title">📋 Инвентаризация</h1>
+    <p class="page-subtitle">Учет и контроль расходных материалов</p>
+</div>
+
+<div>
+    <div class="card">
+        <div class="card-body">
+            <h2 class="card-title">🚀 Начать инвентаризацию</h2>
+            <p class="card-text">Выберите зону для инвентаризации</p>
+            <div id="zoneList" style="display:grid; grid-template-columns:repeat(auto-fill, minmax(150px,1fr)); gap:12px; margin-top:12px;">
+                <div style="text-align:center; padding:20px; color:#a0aec0;">Загрузка зон...</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    loadZones();
+});
+
+function loadZones() {
+    axios.get('/api/zones')
+        .then(response => {
+            const zones = response.data;
+            const container = document.getElementById('zoneList');
+            if (zones.length === 0) {
+                container.innerHTML = '<p style="color:#a0aec0;">Нет доступных зон</p>';
+                return;
+            }
+            container.innerHTML = zones.map(zone => `
+                <div style="background:#f8fafc; border:2px solid #e2e8f0; border-radius:12px; padding:16px; text-align:center;">
+                    <div style="font-size:32px;">${zone.zone_type === 'stock' ? '📦' : '🪑'}</div>
+                    <div style="font-weight:600; font-size:14px; color:#1a202c;">${zone.name}</div>
+                    <div style="font-size:12px; color:#718096;">${zone.zone_type_label}</div>
+                    <button onclick="startInventory(${zone.id})" style="margin-top:8px; padding:6px 16px; background:#2563eb; color:white; border:none; border-radius:8px; font-weight:600; cursor:pointer;">Выбрать</button>
+                </div>
+            `).join('');
+        })
+        .catch(error => {
+            document.getElementById('zoneList').innerHTML = '<p style="color:#ef4444;">Ошибка загрузки зон</p>';
+        });
+}
+
+function startInventory(zoneId) {
+    axios.post('/api/inventory/create', { zone_id: zoneId, nurse_name: '{{ current_user.full_name }}' })
+        .then(response => {
+            window.location.href = `/inventory/${response.data.inventory_id}`;
+        })
+        .catch(error => {
+            alert('Ошибка: ' + (error.response?.data?.error || error.message));
+        });
+}
+</script>
+{% endblock %}

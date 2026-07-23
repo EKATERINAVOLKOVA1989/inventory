@@ -1,0 +1,221 @@
+{% extends "base.html" %}
+
+{% block title %}Пользователи{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1 class="page-title">👥 Пользователи</h1>
+    <p class="page-subtitle">Управление доступом к системе</p>
+</div>
+
+<div class="card">
+    <div class="card-body">
+        <div class="flex justify-between items-center mb-4">
+            <span class="text-sm text-gray-500">Всего пользователей: {{ users|length }}</span>
+            <a href="{{ url_for('register') }}" class="btn btn-primary">
+                ➕ Создать пользователя
+            </a>
+        </div>
+
+        <div class="users-table">
+            {% for user in users %}
+            <div class="user-row {% if not user.is_active %}user-inactive{% endif %}">
+                <div class="user-info">
+                    <div class="user-avatar">
+                        {{ user.full_name[0]|upper }}
+                    </div>
+                    <div>
+                        <div class="user-name">{{ user.full_name }}</div>
+                        <div class="user-details">
+                            <span>@{{ user.username }}</span>
+                            <span>•</span>
+                            <span>{{ user.email }}</span>
+                            <span>•</span>
+                            <span class="user-role role-{{ user.role }}">
+                                {{ user.role_label }}
+                            </span>
+                            {% if not user.is_active %}
+                            <span class="user-status status-inactive">🔴 Заблокирован</span>
+                            {% else %}
+                            <span class="user-status status-active">🟢 Активен</span>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+                <div class="user-actions">
+                    {% if user.id != current_user.id %}
+                        <button onclick="toggleUser({{ user.id }})" class="btn btn-sm {% if user.is_active %}btn-secondary{% else %}btn-success{% endif %}">
+                            {% if user.is_active %}🔒 Блокировать{% else %}🔓 Разблокировать{% endif %}
+                        </button>
+                        <button onclick="deleteUser({{ user.id }})" class="btn btn-sm btn-danger">🗑</button>
+                    {% else %}
+                        <span class="text-sm text-gray-400">Текущий</span>
+                    {% endif %}
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+
+<script>
+function toggleUser(userId) {
+    if (!confirm('Изменить статус пользователя?')) return;
+
+    axios.get(`/user/${userId}/toggle`)
+        .then(response => {
+            if (response.data.success) {
+                location.reload();
+            } else {
+                alert(response.data.error || 'Ошибка');
+            }
+        })
+        .catch(error => {
+            alert('Ошибка: ' + (error.response?.data?.error || error.message));
+        });
+}
+
+function deleteUser(userId) {
+    if (!confirm('Удалить пользователя? Это действие необратимо!')) return;
+
+    axios.get(`/user/${userId}/delete`)
+        .then(response => {
+            if (response.data.success) {
+                location.reload();
+            } else {
+                alert(response.data.error || 'Ошибка');
+            }
+        })
+        .catch(error => {
+            alert('Ошибка: ' + (error.response?.data?.error || error.message));
+        });
+}
+</script>
+
+<style>
+.users-table {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.user-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 12px 16px;
+    background: #f8fafc;
+    border-radius: 12px;
+    transition: background 0.2s;
+}
+
+.user-row:hover {
+    background: #f1f5f9;
+}
+
+.user-row.user-inactive {
+    opacity: 0.6;
+}
+
+.user-info {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.user-avatar {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background: #2563eb;
+    color: white;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+    font-size: 18px;
+    flex-shrink: 0;
+}
+
+.user-name {
+    font-weight: 600;
+    color: #1a202c;
+}
+
+.user-details {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    font-size: 13px;
+    color: #718096;
+}
+
+.user-role {
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.role-admin {
+    background: #fef3c7;
+    color: #92400e;
+}
+
+.role-nurse {
+    background: #dbeafe;
+    color: #1e40af;
+}
+
+.user-status {
+    font-size: 12px;
+}
+
+.status-active {
+    color: #16a34a;
+}
+
+.status-inactive {
+    color: #dc2626;
+}
+
+.user-actions {
+    display: flex;
+    gap: 6px;
+    flex-shrink: 0;
+}
+
+.btn-danger {
+    background: #ef4444;
+    color: white;
+}
+
+.btn-danger:hover {
+    background: #dc2626;
+}
+
+.flex {
+    display: flex;
+}
+
+.justify-between {
+    justify-content: space-between;
+}
+
+.items-center {
+    align-items: center;
+}
+
+@media (max-width: 768px) {
+    .user-row {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 8px;
+    }
+
+    .user-actions {
+        justify-content: flex-end;
+    }
+}
+</style>
+{% endblock %}

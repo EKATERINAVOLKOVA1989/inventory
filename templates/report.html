@@ -1,0 +1,900 @@
+{% extends "base.html" %}
+
+{% block title %}Отчет #{{ inventory_id }}{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1 class="page-title">📊 Отчет по инвентаризации</h1>
+    <p class="page-subtitle" id="reportZone">Загрузка...</p>
+</div>
+
+<div id="reportContainer">
+    <div class="loading">⏳ Загрузка отчета...</div>
+</div>
+
+<script>
+const REPORT_ID = {{ inventory_id }};
+
+document.addEventListener('DOMContentLoaded', function() {
+    loadReport(REPORT_ID);
+});
+
+function loadReport(inventoryId) {
+    axios.get(`/api/inventory/${inventoryId}/report`)
+        .then(response => {
+            renderReport(response.data);
+        })
+        .catch(error => {
+            document.getElementById('reportContainer').innerHTML = `
+                <div class="card error-card">
+                    <div class="card-body text-center">
+                        <div class="error-icon">❌</div>
+                        <h3 class="error-title">Ошибка загрузки отчета</h3>
+                        <p class="error-text">${error.response?.data?.error || error.message}</p>
+                        <a href="/" class="btn btn-primary mt-4">🏠 На главную</a>
+                    </div>
+                </div>
+            `;
+            console.error(error);
+        });
+}
+
+function renderReport(data) {
+    const container = document.getElementById('reportContainer');
+    const hasDifferences = data.differences && data.differences.length > 0;
+
+    // Обновляем заголовок
+    document.getElementById('reportZone').textContent = `📍 Зона: ${data.zone_name}`;
+
+    // Форматируем дату
+    const now = new Date();
+    const dateStr = now.toLocaleDateString('ru-RU', {
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric'
+    });
+    const timeStr = now.toLocaleTimeString('ru-RU', {
+        hour: '2-digit',
+        minute: '2-digit'
+    });
+
+    container.innerHTML = `
+        <!-- Информация о документе -->
+        <div class="report-meta">
+            <span>📅 Дата: ${dateStr}</span>
+            <span>⏰ Время: ${timeStr}</span>
+            <span>📋 Номер: #${data.inventory_id}</span>
+        </div>
+
+        <!-- Сводка -->
+        <div class="report-summary">
+            <div class="summary-grid">
+                <div class="summary-item">
+                    <span class="summary-icon">📦</span>
+                    <span class="summary-label">Всего позиций</span>
+                    <span class="summary-value">${data.total_items}</span>
+                </div>
+                <div class="summary-item">
+                    <span class="summary-icon">✅</span>
+                    <span class="summary-label">Пересчитано</span>
+                    <span class="summary-value">${data.counted_items}</span>
+                </div>
+                <div class="summary-item ${data.differences.length > 0 ? 'summary-warning' : 'summary-success'}">
+                    <span class="summary-icon">${data.differences.length > 0 ? '⚠️' : '✔️'}</span>
+                    <span class="summary-label">Расхождений</span>
+                    <span class="summary-value">${data.differences.length}</span>
+                </div>
+                <div class="summary-item ${data.total_loss > 0 ? 'summary-loss' : 'summary-success'}">
+                    <span class="summary-icon">💰</span>
+                    <span class="summary-label">Общая недостача</span>
+                    <span class="summary-value">${data.total_loss > 0 ? data.total_loss.toFixed(2) + ' ₽' : '0 ₽'}</span>
+                </div>
+            </div>
+        </div>
+
+        ${hasDifferences ? `
+        <!-- Расхождения -->
+        <div class="card differences-card">
+            <div class="card-header">
+                <h3 class="card-title">📋 Детали расхождений</h3>
+                <span class="differences-badge">${data.differences.length} позиций</span>
+            </div>
+            <div class="card-body">
+                <div class="differences-table">
+                    ${data.differences.map((diff, index) => `
+                        <div class="diff-row ${diff.difference < 0 ? 'diff-loss-row' : 'diff-gain-row'}">
+                            <div class="diff-number">${index + 1}</div>
+                            <div class="diff-material">
+                                <span class="diff-name">${diff.material_name}</span>
+                                <span class="diff-article">${diff.article || '—'}</span>
+                            </div>
+                            <div class="diff-values">
+                                <div class="diff-value-item">
+                                    <span class="diff-label">Учет</span>
+                                    <span class="diff-number-value">${diff.expected}</span>
+                                </div>
+                                <div class="diff-arrow">→</div>
+                                <div class="diff-value-item">
+                                    <span class="diff-label">Факт</span>
+                                    <span class="diff-number-value">${diff.actual}</span>
+                                </div>
+                            </div>
+                            <div class="diff-result">
+                                <span class="diff-difference ${diff.difference < 0 ? 'diff-negative' : 'diff-positive'}">
+                                    ${diff.difference > 0 ? '+' : ''}${diff.difference.toFixed(1)}
+                                </span>
+                                <span class="diff-reason">${diff.reason}</span>
+                                ${diff.loss > 0 ? `<span class="diff-loss-amount">💰 ${diff.loss.toFixed(2)} ₽</span>` : ''}
+                            </div>
+                        </div>
+                    `).join('')}
+                </div>
+
+                <!-- Итог по расхождениям -->
+                <div class="differences-total">
+                    <div class="total-loss">
+                        <span class="total-label">Общая сумма недостачи:</span>
+                        <span class="total-amount">${data.total_loss.toFixed(2)} ₽</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+        ` : `
+        <!-- Совпадение -->
+        <div class="card success-card">
+            <div class="card-body text-center">
+                <div class="success-icon">🎉</div>
+                <h2 class="success-title">Все материалы совпадают с учетом!</h2>
+                <p class="success-text">Отличная работа! Расхождений не обнаружено.</p>
+            </div>
+        </div>
+        `}
+
+        <!-- Полный список всех материалов -->
+        <div class="card">
+            <div class="card-header">
+                <h3 class="card-title">📋 Полный список материалов</h3>
+                <button onclick="toggleFullList()" class="btn btn-sm btn-secondary">
+                    Показать/скрыть
+                </button>
+            </div>
+            <div class="card-body" id="fullListContainer" style="display:none;">
+                <div class="full-list-loading">Загрузка...</div>
+            </div>
+        </div>
+
+        <!-- Действия -->
+        <div class="actions">
+            <button onclick="exportReport(${data.inventory_id})" class="btn btn-success btn-lg">
+                📊 Экспорт в Excel
+            </button>
+            <button onclick="window.print()" class="btn btn-secondary btn-lg">
+                🖨 Распечатать
+            </button>
+            <a href="/" class="btn btn-primary btn-lg">
+                🔄 Новая инвентаризация
+            </a>
+        </div>
+    `;
+}
+
+// Функция для показа/скрытия полного списка
+function toggleFullList() {
+    const container = document.getElementById('fullListContainer');
+    if (container.style.display === 'none') {
+        container.style.display = 'block';
+        loadFullList();
+    } else {
+        container.style.display = 'none';
+    }
+}
+
+// Загрузка полного списка материалов
+function loadFullList() {
+    const container = document.getElementById('fullListContainer');
+
+    axios.get(`/api/inventory/${REPORT_ID}`)
+        .then(response => {
+            const items = response.data.items;
+
+            if (items.length === 0) {
+                container.innerHTML = '<p class="text-gray-500">Нет данных</p>';
+                return;
+            }
+
+            let html = `
+                <div class="full-list-table">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>№</th>
+                                <th>Материал</th>
+                                <th>Артикул</th>
+                                <th>Учет</th>
+                                <th>Факт</th>
+                                <th>Разница</th>
+                                <th>Статус</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+            `;
+
+            items.forEach((item, index) => {
+                const diff = item.actual_balance !== null ? item.actual_balance - item.expected_balance : 0;
+                const isCounted = item.is_counted;
+                const hasDiff = Math.abs(diff) > 0.01;
+
+                html += `
+                    <tr class="${isCounted ? (hasDiff ? (diff < 0 ? 'row-loss' : 'row-gain') : 'row-ok') : 'row-pending'}">
+                        <td>${index + 1}</td>
+                        <td><strong>${item.material_name}</strong></td>
+                        <td>${item.article || '—'}</td>
+                        <td>${item.expected_balance}</td>
+                        <td>${item.actual_balance !== null ? item.actual_balance : '—'}</td>
+                        <td class="${hasDiff ? (diff < 0 ? 'text-danger' : 'text-success') : ''}">
+                            ${isCounted ? (hasDiff ? (diff > 0 ? '+' : '') + diff.toFixed(1) : '0') : '—'}
+                        </td>
+                        <td>
+                            ${isCounted ? (hasDiff ? '⚠️ Расхождение' : '✅ Совпадает') : '⏳ Ожидает'}
+                        </td>
+                    </tr>
+                `;
+            });
+
+            html += `
+                        </tbody>
+                    </table>
+                </div>
+            `;
+
+            container.innerHTML = html;
+        })
+        .catch(error => {
+            container.innerHTML = `<p class="text-red-500">Ошибка загрузки: ${error.message}</p>`;
+        });
+}
+
+// Экспорт в Excel
+function exportReport(inventoryId) {
+    const btn = event.target;
+    btn.textContent = '⏳ Экспорт...';
+    btn.disabled = true;
+
+    axios.get(`/api/inventory/export/${inventoryId}`)
+        .then(response => {
+            const data = response.data;
+            if (data.success) {
+                // Создаем ссылку для скачивания
+                const link = document.createElement('a');
+                link.href = 'data:application/vnd.openxmlformats-officedocument.spreadsheetml.sheet;base64,' + data.data;
+                link.download = data.filename;
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+
+                showNotification('✅ Отчет успешно экспортирован!', 'success');
+            } else {
+                showNotification('❌ Ошибка экспорта: ' + data.error, 'danger');
+            }
+        })
+        .catch(error => {
+            showNotification('❌ Ошибка: ' + (error.response?.data?.error || error.message), 'danger');
+        })
+        .finally(() => {
+            btn.textContent = '📊 Экспорт в Excel';
+            btn.disabled = false;
+        });
+}
+
+// Уведомления
+function showNotification(message, type = 'info') {
+    const colors = {
+        info: '#2563eb',
+        success: '#22c55e',
+        warning: '#f59e0b',
+        danger: '#ef4444'
+    };
+
+    const notification = document.createElement('div');
+    notification.style.cssText = `
+        position: fixed;
+        top: 80px;
+        right: 20px;
+        padding: 16px 24px;
+        background: ${colors[type] || colors.info};
+        color: white;
+        border-radius: 12px;
+        font-weight: 500;
+        box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+        z-index: 9999;
+        max-width: 400px;
+        animation: slideIn 0.3s ease-out;
+    `;
+    notification.textContent = message;
+
+    document.body.appendChild(notification);
+
+    setTimeout(() => {
+        notification.style.animation = 'slideOut 0.3s ease-in';
+        setTimeout(() => notification.remove(), 300);
+    }, 4000);
+}
+</script>
+
+<style>
+/* ============================================
+   ОТЧЕТ
+   ============================================ */
+
+/* Мета-информация */
+.report-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px;
+    background: white;
+    padding: 12px 20px;
+    border-radius: 12px;
+    margin-bottom: 20px;
+    font-size: 14px;
+    color: #718096;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.04);
+}
+
+.report-meta span {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+
+/* Сводка */
+.report-summary {
+    margin-bottom: 24px;
+}
+
+.summary-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 16px;
+}
+
+.summary-item {
+    background: white;
+    border-radius: 16px;
+    padding: 20px;
+    text-align: center;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.04);
+    transition: transform 0.2s, box-shadow 0.2s;
+}
+
+.summary-item:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 16px rgba(0,0,0,0.08);
+}
+
+.summary-icon {
+    display: block;
+    font-size: 28px;
+    margin-bottom: 4px;
+}
+
+.summary-label {
+    display: block;
+    font-size: 12px;
+    color: #a0aec0;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+.summary-value {
+    display: block;
+    font-size: 24px;
+    font-weight: 700;
+    color: #1a202c;
+    margin-top: 2px;
+}
+
+.summary-success .summary-value {
+    color: #22c55e;
+}
+
+.summary-warning .summary-value {
+    color: #f59e0b;
+}
+
+.summary-loss .summary-value {
+    color: #dc2626;
+}
+
+/* Карточки */
+.card {
+    background: white;
+    border-radius: 16px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.04);
+    margin-bottom: 20px;
+    overflow: hidden;
+}
+
+.card-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 16px 20px;
+    border-bottom: 1px solid #f1f5f9;
+}
+
+.card-title {
+    font-size: 18px;
+    font-weight: 700;
+    color: #1a202c;
+    margin: 0;
+}
+
+.card-body {
+    padding: 20px;
+}
+
+/* Бейдж расхождений */
+.differences-badge {
+    background: #fef2f2;
+    color: #dc2626;
+    padding: 4px 12px;
+    border-radius: 20px;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+/* Таблица расхождений */
+.differences-table {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.diff-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 16px;
+    border-radius: 12px;
+    background: #f8fafc;
+    transition: background 0.2s;
+}
+
+.diff-row:hover {
+    background: #f1f5f9;
+}
+
+.diff-loss-row {
+    border-left: 4px solid #dc2626;
+}
+
+.diff-gain-row {
+    border-left: 4px solid #22c55e;
+}
+
+.diff-number {
+    font-weight: 700;
+    color: #a0aec0;
+    font-size: 14px;
+    min-width: 28px;
+}
+
+.diff-material {
+    flex: 1;
+    min-width: 120px;
+}
+
+.diff-name {
+    display: block;
+    font-weight: 600;
+    color: #1a202c;
+}
+
+.diff-article {
+    display: block;
+    font-size: 12px;
+    color: #a0aec0;
+}
+
+.diff-values {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.diff-value-item {
+    text-align: center;
+    min-width: 50px;
+}
+
+.diff-label {
+    display: block;
+    font-size: 10px;
+    color: #a0aec0;
+    text-transform: uppercase;
+}
+
+.diff-number-value {
+    font-weight: 600;
+    color: #1a202c;
+}
+
+.diff-arrow {
+    color: #a0aec0;
+    font-weight: 300;
+}
+
+.diff-result {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    min-width: 120px;
+}
+
+.diff-difference {
+    font-weight: 700;
+    font-size: 16px;
+    padding: 2px 10px;
+    border-radius: 6px;
+}
+
+.diff-positive {
+    color: #16a34a;
+    background: #f0fdf4;
+}
+
+.diff-negative {
+    color: #dc2626;
+    background: #fef2f2;
+}
+
+.diff-reason {
+    font-size: 13px;
+    color: #718096;
+}
+
+.diff-loss-amount {
+    font-weight: 600;
+    color: #dc2626;
+    font-size: 13px;
+    white-space: nowrap;
+}
+
+/* Итог расхождений */
+.differences-total {
+    margin-top: 16px;
+    padding-top: 16px;
+    border-top: 2px solid #f1f5f9;
+}
+
+.total-loss {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 16px;
+}
+
+.total-label {
+    font-weight: 600;
+    color: #1a202c;
+    font-size: 16px;
+}
+
+.total-amount {
+    font-weight: 800;
+    font-size: 22px;
+    color: #dc2626;
+    padding: 4px 16px;
+    background: #fef2f2;
+    border-radius: 8px;
+}
+
+/* Карточка успеха */
+.success-card {
+    border: 2px solid #86efac;
+    background: #f0fdf4;
+}
+
+.success-icon {
+    font-size: 64px;
+    margin-bottom: 12px;
+}
+
+.success-title {
+    font-size: 24px;
+    font-weight: 700;
+    color: #16a34a;
+}
+
+.success-text {
+    color: #4a5568;
+    font-size: 16px;
+}
+
+/* Карточка ошибки */
+.error-card {
+    border: 2px solid #fca5a5;
+    background: #fef2f2;
+}
+
+.error-icon {
+    font-size: 48px;
+    margin-bottom: 12px;
+}
+
+.error-title {
+    font-size: 20px;
+    font-weight: 700;
+    color: #dc2626;
+}
+
+.error-text {
+    color: #4a5568;
+}
+
+/* Полный список */
+.full-list-table {
+    overflow-x: auto;
+}
+
+.full-list-table table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 14px;
+}
+
+.full-list-table th {
+    background: #f8fafc;
+    color: #4a5568;
+    font-weight: 600;
+    text-align: left;
+    padding: 10px 12px;
+    border-bottom: 2px solid #e2e8f0;
+}
+
+.full-list-table td {
+    padding: 8px 12px;
+    border-bottom: 1px solid #f1f5f9;
+}
+
+.full-list-table tr:hover td {
+    background: #f8fafc;
+}
+
+.row-ok td {
+    color: #16a34a;
+}
+
+.row-loss td {
+    color: #dc2626;
+}
+
+.row-gain td {
+    color: #16a34a;
+}
+
+.row-pending td {
+    color: #f59e0b;
+}
+
+.text-danger {
+    color: #dc2626;
+    font-weight: 700;
+}
+
+.text-success {
+    color: #16a34a;
+    font-weight: 700;
+}
+
+/* Кнопки действий */
+.actions {
+    display: flex;
+    justify-content: center;
+    gap: 12px;
+    margin-top: 24px;
+    flex-wrap: wrap;
+}
+
+.btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 12px 24px;
+    border: none;
+    border-radius: 12px;
+    font-size: 16px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s;
+    text-decoration: none;
+    min-height: 48px;
+}
+
+.btn-primary {
+    background: #2563eb;
+    color: white;
+}
+
+.btn-primary:hover {
+    background: #1d4ed8;
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px rgba(37, 99, 235, 0.3);
+}
+
+.btn-secondary {
+    background: #e2e8f0;
+    color: #4a5568;
+}
+
+.btn-secondary:hover {
+    background: #d2d8e0;
+}
+
+.btn-success {
+    background: #22c55e;
+    color: white;
+}
+
+.btn-success:hover {
+    background: #16a34a;
+    box-shadow: 0 4px 12px rgba(34, 197, 94, 0.3);
+}
+
+.btn-lg {
+    padding: 16px 32px;
+    font-size: 18px;
+    min-height: 56px;
+}
+
+.btn-sm {
+    padding: 6px 14px;
+    font-size: 13px;
+    min-height: 34px;
+}
+
+.btn:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+    transform: none !important;
+}
+
+/* Загрузка */
+.loading {
+    text-align: center;
+    padding: 40px 20px;
+    font-size: 18px;
+    color: #718096;
+}
+
+/* Анимации */
+@keyframes slideIn {
+    from { transform: translateX(100%); opacity: 0; }
+    to { transform: translateX(0); opacity: 1; }
+}
+
+@keyframes slideOut {
+    from { transform: translateX(0); opacity: 1; }
+    to { transform: translateX(100%); opacity: 0; }
+}
+
+/* Печать */
+@media print {
+    .actions,
+    .btn,
+    .no-print {
+        display: none !important;
+    }
+
+    .card {
+        box-shadow: none !important;
+        border: 1px solid #e2e8f0;
+    }
+
+    .summary-item {
+        box-shadow: none !important;
+        border: 1px solid #e2e8f0;
+    }
+
+    .diff-row {
+        background: white !important;
+        border: 1px solid #e2e8f0;
+    }
+}
+
+/* Адаптивность */
+@media (max-width: 768px) {
+    .summary-grid {
+        grid-template-columns: repeat(2, 1fr);
+        gap: 10px;
+    }
+
+    .summary-item {
+        padding: 14px;
+    }
+
+    .summary-value {
+        font-size: 20px;
+    }
+
+    .diff-row {
+        flex-wrap: wrap;
+        gap: 6px;
+    }
+
+    .diff-material {
+        min-width: 100px;
+        flex: 1 1 100%;
+    }
+
+    .diff-result {
+        min-width: 100px;
+        flex: 1;
+    }
+
+    .diff-values {
+        flex: 1;
+        min-width: 120px;
+    }
+
+    .report-meta {
+        font-size: 12px;
+        gap: 8px;
+        padding: 10px 14px;
+    }
+
+    .actions {
+        flex-direction: column;
+    }
+
+    .actions .btn {
+        width: 100%;
+    }
+
+    .total-loss {
+        flex-direction: column;
+        text-align: center;
+    }
+
+    .card-header {
+        flex-direction: column;
+        gap: 8px;
+        align-items: flex-start;
+    }
+}
+
+@media (max-width: 480px) {
+    .summary-grid {
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+    }
+
+    .summary-item {
+        padding: 12px;
+    }
+
+    .summary-value {
+        font-size: 18px;
+    }
+
+    .summary-icon {
+        font-size: 22px;
+    }
+
+    .diff-difference {
+        font-size: 14px;
+    }
+
+    .diff-loss-amount {
+        font-size: 12px;
+    }
+
+    .total-amount {
+        font-size: 18px;
+        padding: 4px 12px;
+    }
+}
+</style>
+{% endblock %}

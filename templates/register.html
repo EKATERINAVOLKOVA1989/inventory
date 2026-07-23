@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+
+{% block title %}Создание пользователя{% endblock %}
+
+{% block content %}
+<div class="auth-container">
+    <div class="auth-card">
+        <div class="auth-header">
+            <div class="auth-icon">👤</div>
+            <h1 class="auth-title">Создание пользователя</h1>
+            <p class="auth-subtitle">Только для администратора</p>
+        </div>
+
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                {% for category, message in messages %}
+                    <div class="alert alert-{{ category }}">{{ message }}</div>
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
+
+        <form method="POST" class="auth-form">
+            {{ form.hidden_tag() }}
+
+            <div class="form-group">
+                <label for="username">Имя пользователя</label>
+                {{ form.username(class="form-control", placeholder="Введите имя пользователя") }}
+                {% if form.username.errors %}
+                    <div class="form-error">{{ form.username.errors[0] }}</div>
+                {% endif %}
+            </div>
+
+            <div class="form-group">
+                <label for="email">Email</label>
+                {{ form.email(class="form-control", placeholder="Введите email") }}
+                {% if form.email.errors %}
+                    <div class="form-error">{{ form.email.errors[0] }}</div>
+                {% endif %}
+            </div>
+
+            <div class="form-group">
+                <label for="full_name">Полное имя</label>
+                {{ form.full_name(class="form-control", placeholder="Введите полное имя") }}
+                {% if form.full_name.errors %}
+                    <div class="form-error">{{ form.full_name.errors[0] }}</div>
+                {% endif %}
+            </div>
+
+            <div class="form-group">
+                <label for="role">Роль</label>
+                {{ form.role(class="form-control") }}
+                {% if form.role.errors %}
+                    <div class="form-error">{{ form.role.errors[0] }}</div>
+                {% endif %}
+            </div>
+
+            <div class="form-group">
+                <label for="password">Пароль (мин. 6 символов)</label>
+                {{ form.password(class="form-control", placeholder="Введите пароль") }}
+                {% if form.password.errors %}
+                    <div class="form-error">{{ form.password.errors[0] }}</div>
+                {% endif %}
+            </div>
+
+            <div class="form-group">
+                <label for="password_confirm">Подтвердите пароль</label>
+                {{ form.password_confirm(class="form-control", placeholder="Повторите пароль") }}
+                {% if form.password_confirm.errors %}
+                    <div class="form-error">{{ form.password_confirm.errors[0] }}</div>
+                {% endif %}
+            </div>
+
+            <button type="submit" class="btn btn-primary btn-lg btn-block">
+                Создать пользователя
+            </button>
+        </form>
+
+        <div class="auth-footer">
+            <a href="{{ url_for('users_list') }}" class="text-blue-600 hover:underline">← Назад к списку пользователей</a>
+        </div>
+    </div>
+</div>
+{% endblock %}

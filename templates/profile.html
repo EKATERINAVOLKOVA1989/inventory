@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+
+{% block title %}Профиль{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1 class="page-title">👤 Профиль</h1>
+</div>
+
+<div class="card">
+    <div class="card-body">
+        <div style="display:flex; gap:32px; padding:16px 0;">
+            <div style="width:80px; height:80px; border-radius:50%; background:#2563eb; color:white; display:flex; align-items:center; justify-content:center; font-size:32px; font-weight:700; flex-shrink:0;">
+                {{ user.full_name[0]|upper }}
+            </div>
+            <div style="flex:1;">
+                <div style="display:flex; padding:8px 0; border-bottom:1px solid #f1f5f9;">
+                    <span style="width:160px; font-weight:500; color:#718096; font-size:14px;">Полное имя</span>
+                    <span style="font-weight:500; color:#1a202c;">{{ user.full_name }}</span>
+                </div>
+                <div style="display:flex; padding:8px 0; border-bottom:1px solid #f1f5f9;">
+                    <span style="width:160px; font-weight:500; color:#718096; font-size:14px;">Имя пользователя</span>
+                    <span style="font-weight:500; color:#1a202c;">@{{ user.username }}</span>
+                </div>
+                <div style="display:flex; padding:8px 0; border-bottom:1px solid #f1f5f9;">
+                    <span style="width:160px; font-weight:500; color:#718096; font-size:14px;">Email</span>
+                    <span style="font-weight:500; color:#1a202c;">{{ user.email }}</span>
+                </div>
+                <div style="display:flex; padding:8px 0; border-bottom:1px solid #f1f5f9;">
+                    <span style="width:160px; font-weight:500; color:#718096; font-size:14px;">Роль</span>
+                    <span style="font-weight:500; color:#1a202c;">{{ user.role_label }}</span>
+                </div>
+                <div style="display:flex; padding:8px 0; border-bottom:1px solid #f1f5f9;">
+                    <span style="width:160px; font-weight:500; color:#718096; font-size:14px;">Дата регистрации</span>
+                    <span style="font-weight:500; color:#1a202c;">{{ user.created_at }}</span>
+                </div>
+            </div>
+        </div>
+        <div style="margin-top:16px; display:flex; gap:12px;">
+            <a href="{{ url_for('logout') }}" class="btn btn-secondary">Выйти</a>
+        </div>
+    </div>
+</div>
+{% endblock %}

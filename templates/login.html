@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+
+{% block title %}Вход в систему{% endblock %}
+
+{% block content %}
+<div style="display:flex; justify-content:center; align-items:center; min-height:70vh; padding:20px;">
+    <div style="background:white; border-radius:20px; padding:40px; max-width:400px; width:100%; box-shadow:0 10px 40px rgba(0,0,0,0.08);">
+        <div style="text-align:center; margin-bottom:30px;">
+            <div style="font-size:48px; margin-bottom:12px;">🏥</div>
+            <h1 style="font-size:24px; font-weight:700; color:#1a202c;">Вход в систему</h1>
+            <p style="color:#718096; font-size:14px;">Система инвентаризации стоматологии</p>
+        </div>
+
+        <form method="POST">
+            {{ form.hidden_tag() }}
+            <div style="margin-bottom:20px;">
+                <label style="display:block; font-weight:500; color:#4a5568; margin-bottom:4px; font-size:14px;">Имя пользователя</label>
+                {{ form.username(class="form-control", style="width:100%; padding:12px 16px; border:2px solid #e2e8f0; border-radius:12px; font-size:16px;") }}
+            </div>
+            <div style="margin-bottom:20px;">
+                <label style="display:block; font-weight:500; color:#4a5568; margin-bottom:4px; font-size:14px;">Пароль</label>
+                {{ form.password(class="form-control", style="width:100%; padding:12px 16px; border:2px solid #e2e8f0; border-radius:12px; font-size:16px;") }}
+            </div>
+            <div style="display:flex; align-items:center; gap:8px; margin-bottom:20px;">
+                {{ form.remember() }}
+                <label for="remember">Запомнить меня</label>
+            </div>
+            <button type="submit" style="width:100%; padding:14px; background:#2563eb; color:white; border:none; border-radius:12px; font-size:16px; font-weight:600; cursor:pointer;">Войти</button>
+        </form>
+
+        <div style="text-align:center; margin-top:24px; padding-top:16px; border-top:1px solid #e2e8f0;">
+            <p style="font-size:13px; color:#a0aec0;">Демо-доступ: admin / admin123</p>
+        </div>
+    </div>
+</div>
+{% endblock %}

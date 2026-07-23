@@ -1,0 +1,312 @@
+{% extends "base.html" %}
+
+{% block title %}Инвентаризация #{{ inventory_id }}{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1 class="page-title">🔍 Инвентаризация</h1>
+    <p class="page-subtitle" id="zoneInfo">Загрузка...</p>
+</div>
+
+<div id="inventoryContainer">
+    <div class="loading">Загрузка...</div>
+</div>
+
+<script>
+const INVENTORY_ID = {{ inventory_id }};
+
+document.addEventListener('DOMContentLoaded', function() {
+    loadInventory(INVENTORY_ID);
+});
+
+function loadInventory(inventoryId) {
+    axios.get(`/api/inventory/${inventoryId}`)
+        .then(response => {
+            const data = response.data;
+            renderInventory(data);
+        })
+        .catch(error => {
+            document.getElementById('inventoryContainer').innerHTML = `
+                <div class="card">
+                    <div class="card-body text-center">
+                        <p class="text-red-500">Ошибка загрузки инвентаризации</p>
+                        <a href="/" class="btn btn-primary mt-4">Вернуться на главную</a>
+                    </div>
+                </div>
+            `;
+            console.error(error);
+        });
+}
+
+function renderInventory(data) {
+    const container = document.getElementById('inventoryContainer');
+    const items = data.items;
+    const totalItems = items.length;
+    const countedItems = items.filter(item => item.is_counted).length;
+    const progress = totalItems > 0 ? Math.round((countedItems / totalItems) * 100) : 0;
+
+    document.getElementById('zoneInfo').textContent = `Зона: ${data.zone_name}`;
+
+    // Находим первый неподсчитанный элемент
+    const currentIndex = items.findIndex(item => !item.is_counted);
+    const currentItem = currentIndex !== -1 ? items[currentIndex] : null;
+
+    if (!currentItem && countedItems === totalItems) {
+        container.innerHTML = `
+            <div class="card">
+                <div class="card-body text-center">
+                    <div class="text-6xl mb-4">🎉</div>
+                    <h2 class="text-2xl font-bold text-green-600">Все материалы пересчитаны!</h2>
+                    <button onclick="completeInventory(${data.inventory_id})" class="btn btn-success btn-lg mt-4">
+                        ✅ Завершить инвентаризацию
+                    </button>
+                </div>
+            </div>
+        `;
+        return;
+    }
+
+    if (!currentItem) {
+        container.innerHTML = `
+            <div class="card">
+                <div class="card-body text-center">
+                    <p class="text-gray-500">Нет материалов для пересчета</p>
+                    <a href="/" class="btn btn-primary mt-4">На главную</a>
+                </div>
+            </div>
+        `;
+        return;
+    }
+
+    // Рендерим инвентаризацию
+    container.innerHTML = `
+        <!-- Прогресс -->
+        <div class="progress-container">
+            <div class="progress-info">
+                <span>Прогресс: ${countedItems} из ${totalItems}</span>
+                <span>${progress}%</span>
+            </div>
+            <div class="progress-bar">
+                <div class="progress-fill" style="width: ${progress}%"></div>
+            </div>
+        </div>
+
+        <!-- Текущий материал -->
+        <div class="card material-card" data-material-id="${currentItem.material_id}">
+            <div class="card-body">
+                <div class="material-header">
+                    <div>
+                        <h2 class="material-name">${currentItem.material_name}</h2>
+                        <p class="material-article">Артикул: ${currentItem.article}</p>
+                    </div>
+                    <div class="material-priority">
+                        ${'⭐'.repeat(Math.min(3, 5))}
+                    </div>
+                </div>
+
+                <div class="material-info">
+                    <div class="info-item">
+                        <span class="info-label">Учетный остаток:</span>
+                        <span class="info-value expected">${currentItem.expected_balance} ${currentItem.unit}</span>
+                    </div>
+                    ${currentItem.price ? `
+                    <div class="info-item">
+                        <span class="info-label">Цена за ед.:</span>
+                        <span class="info-value">${currentItem.price.toLocaleString()} ₽</span>
+                    </div>
+                    ` : ''}
+                </div>
+
+                <div class="material-reason">
+                    <span class="reason-text">${currentItem.reason || 'Плановый пересчет'}</span>
+                </div>
+
+                <!-- Ввод фактического количества -->
+                <div class="counter-section">
+                    <label class="counter-label">Фактическое количество (${currentItem.unit}):</label>
+                    <div class="counter-input-group">
+                        <button class="counter-btn" onclick="adjustQuantity(-5, ${currentItem.expected_balance})">-5</button>
+                        <button class="counter-btn" onclick="adjustQuantity(-1, ${currentItem.expected_balance})">-1</button>
+                        <input type="number" id="actualQuantity" class="counter-input"
+                               value="${currentItem.expected_balance}" step="1" min="0">
+                        <button class="counter-btn" onclick="adjustQuantity(1, ${currentItem.expected_balance})">+1</button>
+                        <button class="counter-btn" onclick="adjustQuantity(5, ${currentItem.expected_balance})">+5</button>
+                    </div>
+
+                    <div id="differenceDisplay" class="difference-display" style="display:none;"></div>
+
+                    <div class="counter-actions">
+                        <button onclick="skipItem()" class="btn btn-secondary btn-lg">
+                            ⏭ Пропустить
+                        </button>
+                        <button onclick="confirmCount(${currentItem.material_id})" class="btn btn-primary btn-lg">
+                            ✅ Подтвердить
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Причина расхождения (скрыта) -->
+                <div id="reasonSection" style="display:none;" class="reason-section">
+                    <label class="reason-label">Причина расхождения:</label>
+                    <select id="discrepancyReason" class="reason-select">
+                        <option value="Ошибка учета">Ошибка учета</option>
+                        <option value="Передано врачу">Передано врачу</option>
+                        <option value="Испорчено">Испорчено</option>
+                        <option value="Просрочено">Просрочено</option>
+                        <option value="Потеряно">Потеряно</option>
+                        <option value="Другое">Другое</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+
+        <!-- Навигация -->
+        <div class="navigation">
+            <span>Позиция ${currentIndex + 1} из ${totalItems}</span>
+            <div class="nav-buttons">
+                <button onclick="previousItem()" class="btn btn-sm btn-secondary" ${currentIndex === 0 ? 'disabled' : ''}>
+                    ← Назад
+                </button>
+                <button onclick="nextItem()" class="btn btn-sm btn-secondary" ${countedItems >= totalItems ? 'disabled' : ''}>
+                    Вперед →
+                </button>
+            </div>
+        </div>
+    `;
+
+    // Сохраняем состояние
+    window._inventoryData = data;
+    window._currentIndex = currentIndex;
+    window._currentItem = currentItem;
+
+    // Обработчик изменения количества
+    document.getElementById('actualQuantity').addEventListener('input', function() {
+        checkDifference(parseFloat(this.value) || 0);
+    });
+
+    // Автофокус
+    setTimeout(() => {
+        document.getElementById('actualQuantity').focus();
+        document.getElementById('actualQuantity').select();
+    }, 300);
+}
+
+function adjustQuantity(delta, expected) {
+    const input = document.getElementById('actualQuantity');
+    let value = parseFloat(input.value) || 0;
+    value = Math.max(0, value + delta);
+    input.value = value;
+    checkDifference(value);
+}
+
+function checkDifference(value) {
+    const item = window._currentItem;
+    if (!item) return;
+
+    const diff = value - item.expected_balance;
+    const display = document.getElementById('differenceDisplay');
+    const reasonSection = document.getElementById('reasonSection');
+
+    if (Math.abs(diff) > 0.01) {
+        display.style.display = 'block';
+        const isLoss = diff < 0;
+        const lossAmount = Math.abs(diff) * (item.price || 0);
+
+        display.innerHTML = `
+            <div class="${isLoss ? 'diff-loss' : 'diff-gain'}">
+                <span class="diff-icon">${isLoss ? '📉' : '📈'}</span>
+                <span>Расхождение: ${diff > 0 ? '+' : ''}${diff.toFixed(1)} ${item.unit}</span>
+                ${isLoss ? `<span class="diff-loss-amount">💰 Потери: ${lossAmount.toFixed(2)} ₽</span>` : ''}
+            </div>
+        `;
+        reasonSection.style.display = 'block';
+    } else {
+        display.style.display = 'none';
+        reasonSection.style.display = 'none';
+    }
+}
+
+function confirmCount(materialId) {
+    const input = document.getElementById('actualQuantity');
+    const value = parseFloat(input.value);
+
+    if (isNaN(value) || value < 0) {
+        alert('Введите корректное количество');
+        return;
+    }
+
+    const reason = document.getElementById('discrepancyReason');
+    const reasonValue = reason && reason.style.display !== 'none' ? reason.value : null;
+
+    axios.put(`/api/inventory/${INVENTORY_ID}/item/${materialId}`, {
+        actual_balance: value,
+        reason: reasonValue
+    }).then(() => {
+        // Перезагружаем инвентаризацию
+        loadInventory(INVENTORY_ID);
+    }).catch(error => {
+        alert('Ошибка сохранения: ' + (error.response?.data?.error || error.message));
+    });
+}
+
+function skipItem() {
+    const item = window._currentItem;
+    if (!item) return;
+
+    // Сохраняем учетный остаток как фактический
+    axios.put(`/api/inventory/${INVENTORY_ID}/item/${item.material_id}`, {
+        actual_balance: item.expected_balance,
+        reason: 'Пропущено'
+    }).then(() => {
+        loadInventory(INVENTORY_ID);
+    }).catch(error => {
+        alert('Ошибка: ' + (error.response?.data?.error || error.message));
+    });
+}
+
+function completeInventory(inventoryId) {
+    if (!confirm('Завершить инвентаризацию?')) return;
+
+    axios.post(`/api/inventory/${inventoryId}/complete`)
+        .then(() => {
+            window.location.href = `/report/${inventoryId}`;
+        })
+        .catch(error => {
+            alert('Ошибка завершения: ' + (error.response?.data?.error || error.message));
+        });
+}
+
+function previousItem() {
+    // Найти предыдущий пересчитанный элемент
+    const items = window._inventoryData?.items || [];
+    const currentIdx = window._currentIndex || 0;
+
+    for (let i = currentIdx - 1; i >= 0; i--) {
+        if (items[i].is_counted) {
+            // Прокручиваем к нему
+            const element = document.querySelector(`[data-material-id="${items[i].material_id}"]`);
+            if (element) {
+                element.scrollIntoView({ behavior: 'smooth' });
+            }
+            break;
+        }
+    }
+}
+
+function nextItem() {
+    // Найти следующий неподсчитанный элемент
+    const items = window._inventoryData?.items || [];
+    const currentIdx = window._currentIndex || 0;
+
+    for (let i = currentIdx + 1; i < items.length; i++) {
+        if (!items[i].is_counted) {
+            const element = document.querySelector(`[data-material-id="${items[i].material_id}"]`);
+            if (element) {
+                element.scrollIntoView({ behavior: 'smooth' });
+            }
+            break;
+        }
+    }
+}
+</script>
+{% endblock %}

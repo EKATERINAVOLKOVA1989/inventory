@@ -1,0 +1,117 @@
+# Виртуальное окружение
+venv/
+.venv/
+env/
+ENV/
+env.bak/
+venv.bak/
+
+# Файлы Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+*.pyc
+*.pyo
+
+# Дистрибутивы / упаковка
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+
+# Базы данных
+*.db
+*.sqlite
+*.sqlite3
+
+# Логи
+*.log
+logs/
+
+# Файлы окружения
+.env
+.env.local
+.env.*.local
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+.vscode/settings.json
+.vscode/launch.json
+
+# Файлы отладки
+*.pdb
+*.coverage
+.coverage
+htmlcov/
+.tox/
+.nox/
+.coverage.*
+.cache
+nosetests.xml
+coverage.xml
+*.cover
+*.py,cover
+.hypothesis/
+.pytest_cache/
+
+# Jupyter Notebooks
+.ipynb_checkpoints/
+
+# pyenv
+.python-version
+
+# Файлы проекта PyCharm
+.idea/
+*.iml
+.vscode/
+
+# Временные файлы
+tmp/
+temp/
+*.tmp
+*.bak
+
+# Файлы отчетов
+*.xlsx
+*.xls
+*.csv
+!sample_data/*.csv
+!sample_data/*.xlsx
+
+# Файлы с секретами
+config.py
+secret.py
+secrets.py
+*.pem
+*.key
+*.crt
+
+# Docker
+.docker/
+docker-compose.override.yml
+
+# Файлы миграций (если их генерирует Flask-Migrate)
+# migrations/  # Раскомментируйте, если хотите игнорировать файлы миграций
+
+# OS
+Thumbs.db
+.DS_Store
